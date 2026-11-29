@@ -117,16 +117,17 @@ class Canvas(ipycanvas.Canvas):
         self.sync_image_data = False
         self.sync_image_data = True
 
-    def display(self, settle=5):
+    def display(self, settle=0.3, max_snapshots=5):
         """Display the canvas, then add a PNG of the finished drawing to the
         same output, so the widget stays the default view and the PNG is an
         alternative representation.
 
         Frames from the frontend are not published as they arrive. Once no
-        frame has arrived for `settle` seconds, one fresh snapshot is
-        requested and only that image is published, so stale or queued
-        frames cannot overwrite the final one. Without a running asyncio
-        loop, every frame is published as it arrives.
+        frame has arrived for `settle` seconds, a snapshot is requested and
+        then repeated until two consecutive snapshots are identical (at most
+        `max_snapshots` are taken). Only that confirmed image is published,
+        so stale or queued frames cannot overwrite the final one. Without a
+        running asyncio loop, every frame is published as it arrives.
 
         Returns a function that stops updating the output.
         """
@@ -136,16 +137,20 @@ class Canvas(ipycanvas.Canvas):
 
         self.sync_image_data = True
         output = display(self, display_id=True)
-        state = {"handle": None, "pending": False}
+        state = {"handle": None, "pending": False, "last": None, "taken": 0}
 
         def publish(frame):
             bundle = dict(self._repr_mimebundle_())
             bundle["image/png"] = base64.b64encode(frame).decode("ascii")
             output.update(bundle, raw=True)
 
+        def reset():
+            state.update(pending=False, last=None, taken=0)
+
         def request_snapshot():
             state["handle"] = None
             state["pending"] = True
+            state["taken"] += 1
             self.snapshot()
 
         def update_image(change):
@@ -154,13 +159,19 @@ class Canvas(ipycanvas.Canvas):
                 return
             if state["pending"]:
                 state["pending"] = False
-                publish(frame)
+                if frame == state["last"] or state["taken"] >= max_snapshots:
+                    reset()
+                    publish(frame)
+                    return
+                state["last"] = frame
+                asyncio.get_running_loop().call_soon(request_snapshot)
                 return
             try:
                 loop = asyncio.get_running_loop()
             except RuntimeError:
                 publish(frame)
                 return
+            reset()
             if state["handle"] is not None:
                 state["handle"].cancel()
             state["handle"] = loop.call_later(settle, request_snapshot)
