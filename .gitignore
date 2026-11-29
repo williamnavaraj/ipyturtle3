@@ -6,3 +6,5 @@ dist/
 /__pycache__/
 HowToBuild.txt
 ipyturtle3/test.ipynb
+.vscode/settings.json
+tests/test_write.py
