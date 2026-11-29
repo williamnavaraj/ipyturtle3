@@ -107,30 +107,68 @@ class Canvas(ipycanvas.Canvas):
         self.object_id=1
         self.background_color='white'
         self.canvas_objects.append({"ID":0,"BackgroundColor":self.background_color})
-    def display(self):
-        """Display the canvas, then replace it with synchronized PNG frames.
+    def snapshot(self):
+        """Ask the frontend for a fresh PNG of the canvas as it is now.
+
+        The result arrives asynchronously in `image_data`. The stored image
+        is cleared first because identical bytes would not fire observers.
+        """
+        self.set_trait("image_data", None)
+        self.sync_image_data = False
+        self.sync_image_data = True
+
+    def display(self, settle=0.3):
+        """Display the canvas, then add a PNG of the finished drawing.
+
+        Frames from the frontend are not published as they arrive. Once no
+        frame has arrived for `settle` seconds, one fresh snapshot is
+        requested and only that image is published, so stale or queued
+        frames cannot overwrite the final one. Without a running asyncio
+        loop, every frame is published as it arrives.
 
         Returns a function that stops updating the output.
         """
+        import asyncio
         from IPython.display import display, Image
 
         self.sync_image_data = True
         output = display(self, display_id=True)
+        state = {"handle": None, "pending": False}
+
+        def publish(frame):
+            output.update(Image(data=frame, format="png"))
+
+        def request_snapshot():
+            state["handle"] = None
+            state["pending"] = True
+            self.snapshot()
 
         def update_image(change):
-            if change["new"] is not None:
-                output.update(Image(data=change["new"], format="png"))
+            frame = change["new"]
+            if frame is None:
+                return
+            if state["pending"]:
+                state["pending"] = False
+                publish(frame)
+                return
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                publish(frame)
+                return
+            if state["handle"] is not None:
+                state["handle"].cancel()
+            state["handle"] = loop.call_later(settle, request_snapshot)
 
         self.observe(update_image, names="image_data")
 
-        if self.image_data is not None:
-            update_image({"new": self.image_data})
-
         def stop():
             self.unobserve(update_image, names="image_data")
+            if state["handle"] is not None:
+                state["handle"].cancel()
+                state["handle"] = None
 
         return stop
-
 
     def cget(self,what="width"):
         (self.canvwidth,self.canvheight)=self.size
