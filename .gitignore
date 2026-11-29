@@ -8,3 +8,5 @@ HowToBuild.txt
 ipyturtle3/test.ipynb
 .vscode/settings.json
 tests/test_write.py
+ipyturtle3/.ipynb_checkpoints/
+.idea/

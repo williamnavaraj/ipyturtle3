@@ -19,7 +19,7 @@ pip install ipyturtle3
 import ipyturtle3 as turtle
 from ipyturtle3 import hold_canvas
 myCanvas=turtle.Canvas(width=500,height=250)
-display(myCanvas)
+myCanvas.display()
 myTS=turtle.TurtleScreen(myCanvas)
 myTS.clear()
 myTS.bgcolor("lightgreen")

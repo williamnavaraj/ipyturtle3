@@ -107,6 +107,29 @@ class Canvas(ipycanvas.Canvas):
         self.object_id=1
         self.background_color='white'
         self.canvas_objects.append({"ID":0,"BackgroundColor":self.background_color})
+    def display(self):
+        """Display the canvas, then replace it with synchronized PNG frames.
+
+        Returns a function that stops updating the output.
+        """
+        from IPython.display import display, Image
+
+        self.sync_image_data = True
+        output = display(self, display_id=True)
+
+        def update_image(change):
+            if change["new"] is not None:
+                output.update(Image(data=change["new"], format="png"))
+
+        self.observe(update_image, names="image_data")
+
+        if self.image_data is not None:
+            update_image({"new": self.image_data})
+
+        def stop():
+            self.unobserve(update_image, names="image_data")
+
+        return stop
 
 
     def cget(self,what="width"):
