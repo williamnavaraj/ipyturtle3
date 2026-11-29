@@ -351,6 +351,17 @@ class TurtleScreen(turtle.TurtleScreen):
         return self.cv.create_line(0, 0, 0, 0, fill="", width=2,
                                    capstyle = "ROUND") #TK.ROUND
 
+    def _write(self, pos, txt, align, font, pencolor):
+        x, y = pos
+        anchor = {"left": "sw", "center": "s", "right": "se"}
+        item = self.cv.create_text(
+            x * self.xscale - 1, -y * self.yscale,
+            text=txt, anchor=anchor[align], fill=pencolor, font=font
+        )
+        _, _, x1, _ = self.cv.bbox(item)
+        self._update()
+        return item, x1 - 1
+
     def _update(self):
         """Redraw graphics items on canvas
            TODO: Multicanvas implementation
