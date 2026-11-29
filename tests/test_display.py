@@ -47,10 +47,10 @@ class DisplaySnapshotTests(unittest.TestCase):
                     canvas.set_trait("image_data", png(b"stale"))
                     await asyncio.sleep(settle + 0.2)
                 stop()
-                frames = [
-                    base64.b64decode(c.kwargs["data"]["image/png"])
-                    for c in publish.call_args_list
-                ]
+                datas = [c.kwargs["data"] for c in publish.call_args_list]
+                for d in datas:
+                    self.assertIn("application/vnd.jupyter.widget-view+json", d)
+                frames = [base64.b64decode(d["image/png"]) for d in datas]
                 return frames, frontend.snapshots
 
         return asyncio.run(main())

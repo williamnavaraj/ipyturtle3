@@ -117,8 +117,10 @@ class Canvas(ipycanvas.Canvas):
         self.sync_image_data = False
         self.sync_image_data = True
 
-    def display(self, settle=0.3):
-        """Display the canvas, then add a PNG of the finished drawing.
+    def display(self, settle=5):
+        """Display the canvas, then add a PNG of the finished drawing to the
+        same output, so the widget stays the default view and the PNG is an
+        alternative representation.
 
         Frames from the frontend are not published as they arrive. Once no
         frame has arrived for `settle` seconds, one fresh snapshot is
@@ -129,14 +131,17 @@ class Canvas(ipycanvas.Canvas):
         Returns a function that stops updating the output.
         """
         import asyncio
-        from IPython.display import display, Image
+        import base64
+        from IPython.display import display
 
         self.sync_image_data = True
         output = display(self, display_id=True)
         state = {"handle": None, "pending": False}
 
         def publish(frame):
-            output.update(Image(data=frame, format="png"))
+            bundle = dict(self._repr_mimebundle_())
+            bundle["image/png"] = base64.b64encode(frame).decode("ascii")
+            output.update(bundle, raw=True)
 
         def request_snapshot():
             state["handle"] = None
